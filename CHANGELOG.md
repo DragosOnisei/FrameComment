@@ -14,6 +14,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.21.3] - 2026-12-03
+
+### Security
+
+- **The release that makes 7.21.2 reach the server.** The 7.21.2 image was
+  never built: on the day it was tagged a CRITICAL advisory was published
+  for `cross-spawn` (command injection on Windows when spawning batch
+  files), and the image's audit gate refused to build. `npm audit fix`
+  takes it to 7.1.2, and with it Next.js 16.5.0 (seven moderate cache and
+  disclosure advisories closed), DOMPurify 3.5.1 and a patched
+  `fast-xml-parser`. The same run moved `effect` — a dependency of
+  Prisma's config loader — to 4.2.0, which Prisma 6 cannot load, so the
+  `effect` override is now held on 3.x (3.22.6). Everything 7.21.2
+  describes — pasted comments that stay put on the timeline — ships here.
+
 ## [7.21.2] - 2026-12-03
 
 ### Changed

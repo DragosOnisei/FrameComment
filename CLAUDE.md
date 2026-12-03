@@ -125,14 +125,20 @@ arms `app.current_organization_id` per request via AsyncLocalStorage + a
   `npm audit fix` re-resolved it as a side effect; the rule stands.)
 - **The Dockerfile's `npm audit --audit-level=critical` gate blocks the
   image build** the day an advisory goes CRITICAL — 7.6.2 and 7.19.0 both
-  died there, each on a Next.js RCE. When a tag fails at "Build & push
+  died there, each on a Next.js RCE, 7.21.2 on cross-spawn. When a tag fails at "Build & push
   image" with "Critical vulnerabilities found", run `npm audit fix` (no
   `--force`) with the dev server STOPPED, check that `node_modules` really
   changed (`npm audit fix` once rewrote the lockfiles and left the old
   files on disk; `npm ls` lied because it reads the hidden
   `node_modules/.package-lock.json` — delete it and `npm install` again),
   typecheck, smoke-test, and ship the next PATCH. The failed tag number is
-  spent.
+  spent. Then run `npx prisma generate`: the `effect` override in
+  package.json must stay `^3.x` — at `>=3.20.0`, 7.21.3's `npm audit fix`
+  took it to effect 4.2.0, whose API @prisma/config 6.x cannot load, and
+  `prisma generate` (the image's `npm ci` postinstall) died with
+  "members.map is not a function". Smoke-test with `npm run build` (it is
+  `next build --webpack`, like the Dockerfile); a bare `next build` uses
+  Turbopack and fails on this tree for unrelated reasons.
 - Migrations: additive, `IF NOT EXISTS`, never backfill a guess ("an open
   recorded before this release has no country, which is the truth about it").
   Entrypoint runs `prisma migrate deploy` with the privileged URL.
