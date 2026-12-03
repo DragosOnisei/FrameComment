@@ -14,6 +14,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.21.2] - 2026-12-03
+
+### Changed
+
+- **A pasted comment can no longer be dragged along the timeline.** In the
+  comment list a note copied from another version was already grey and
+  read-only, but its bead on the timeline could still be pulled left and
+  right, quietly moving a note nobody on this cut wrote. Now the bead of a
+  carried-over note stays where it is: pressing it still selects the
+  comment, opens its popover and jumps the playhead there, but it never
+  starts a drag, the cursor turns to "not allowed" when it hovers over it,
+  and a pasted note that spans a range shows no handle to stretch it.
+  Comments written on the version itself drag exactly as before.
+
 ## [7.21.1] - 2026-11-17
 
 ### Added

@@ -362,6 +362,12 @@ function MarkerInitials({
 interface MarkerData {
   id: string
   timestamp: number
+  /**
+   * 7.21.2: pasted from another cut (`isCarriedOverComment`). Such a note is
+   * read-only on the timeline as it is in the list: its bead cannot be
+   * dragged, its range has no handle, and the cursor says so.
+   */
+  isCarriedOver: boolean
   authorName: string | null
   initials: string
   /**
@@ -1025,6 +1031,7 @@ export default function CustomVideoControls({
         return {
           id: comment.id,
           timestamp,
+          isCarriedOver: isCarriedOverComment(comment),
           authorName: effectiveAuthorName,
           initials: markerInitials(comment, initialsFromName(effectiveAuthorName)),
           authorUserId: isCarriedOverComment(comment)
@@ -1525,21 +1532,20 @@ export default function CustomVideoControls({
       claimMarker(marker.id)
       if (!onCommentTimecodeChange || !videoDuration) return
       /**
-       * 7.3.6: a pasted note can be dragged again.
+       * 7.21.2: a pasted note cannot be dragged — again.
        *
-       * 7.3.3 deliberately stopped it, on the argument that a carried-over
-       * note's timecode is a record of where the problem sat in the OLD cut and
-       * that moving it makes a claim about the new one that nobody made. Dragos
-       * asked for that rule and then changed his mind, and using it for a week
-       * shows why: carrying notes forward is not archiving them, it is a
-       * worklist for the new cut. The edit moved, so the moment each note
-       * applies to moved with it, and a pin frozen where the old cut had it
-       * points at the wrong frame in every version after the first.
-       *
-       * Editing the WORDS stays shut, and the two are not the same rule. The
-       * text is a record of what was said last round and rewriting it would
-       * falsify that. The timecode is just where it applies now.
+       * History, because this has flipped twice. 7.3.3 froze a carried-over
+       * note's pin (its timecode records where the problem sat in the OLD
+       * cut); 7.3.6 let it move again (carried notes are a worklist for the
+       * new cut). Dragos has now settled it the first way: a copied note is
+       * read-only everywhere — greyed and not editable in the list, and the
+       * timeline must not be the one place it can still be changed by
+       * dragging it left or right. Pressing it still selects it, opens its
+       * popover and seeks, exactly as before; only the move is refused, and
+       * the bead shows the not-allowed cursor so the refusal is visible
+       * before anyone tries. The range handle is withheld too (activeRange).
        */
+      if (marker.isCarriedOver) return
       e.stopPropagation()
       // 7.3.3: does this note cover a stretch? `rangeBars` is the one place
       // that already knows, and it computes its start from exactly the same
@@ -1701,10 +1707,10 @@ export default function CustomVideoControls({
   const activeCommentId = annotationCtx?.activeCommentId ?? null
   const activeRange = useMemo(() => {
     if (!activeCommentId || !onCommentTimecodeChange) return null
-    // 7.3.6: a pasted range gets its handle too. Blocking only the resize while
-    // allowing the move would be an odd half-state — you could slide a stretch
-    // but not say where it ends — and both refusals came from the one decision
-    // that has now been reversed. See handleMarkerMouseDown.
+    // 7.21.2: a pasted note's range has no handle — it cannot be resized any
+    // more than its bead can be moved (see handleMarkerMouseDown). Both
+    // refusals come from one decision, so they travel together.
+    if (markers.some((m) => m.id === activeCommentId && m.isCarriedOver)) return null
     /**
      * 7.3.8: both ends read LIVE while the bead is held.
      *
@@ -3041,6 +3047,7 @@ export default function CustomVideoControls({
                     active:scale-95
                     focus:outline-none focus-visible:ring-2 focus-visible:ring-white
                     ${isHovered ? 'scale-110 z-30' : 'z-10'}
+                    ${pressTarget.isCarriedOver ? 'cursor-not-allowed' : ''}
                   `}
                   aria-label={`Comment by ${primaryMarker.authorName || tComments('anonymous')} at ${formatTime(primaryMarker.timestamp)}`}
                 >

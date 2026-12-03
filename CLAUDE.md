@@ -727,6 +727,13 @@ arms `app.current_organization_id` per request via AsyncLocalStorage + a
   column with no relation — the purge is what keeps it honest.
 - **Pasted comments** (`isCopied`): excluded from the first-comment count,
   greyed in UI, not editable, carry `sourceVideoId`/`sourceVersionLabel`.
+  **Not movable on the timeline either** (7.21.2): CustomVideoControls marks
+  every `isCarriedOverComment` bead `isCarriedOver` — a press still selects,
+  opens the popover and seeks, but never starts a drag, the bead shows
+  `cursor-not-allowed`, and `activeRange` gives such a note no range
+  handle. 7.3.3 froze them, 7.3.6 unfroze them ("a to-do list for the new
+  cut"), and Dragos settled it read-only in 7.21.2 — do not unfreeze one
+  half (bead or range) without the other.
   **A copy is credited to its original author** (7.18.1): the paste sends
   `sourceCommentId` for every thread and reply (comments-paste.ts), and
   POST /api/comments carries the source row's `userId` across for a copy
