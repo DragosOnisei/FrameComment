@@ -3047,7 +3047,7 @@ export default function CustomVideoControls({
                     active:scale-95
                     focus:outline-none focus-visible:ring-2 focus-visible:ring-white
                     ${isHovered ? 'scale-110 z-30' : 'z-10'}
-                    ${pressTarget.isCarriedOver ? 'cursor-not-allowed' : ''}
+                    ${pressTarget.isCarriedOver ? 'cursor-not-allowed' : 'cursor-pointer'}
                   `}
                   aria-label={`Comment by ${primaryMarker.authorName || tComments('anonymous')} at ${formatTime(primaryMarker.timestamp)}`}
                 >
@@ -3152,17 +3152,31 @@ export default function CustomVideoControls({
                   // small gap. Mobile gets more breathing room so
                   // the user's finger doesn't sit under it.
                   const gap = isMobile ? 40 : 12
+                  /*
+                   * 7.21.4: the card hangs from a zero-height ANCHOR instead of
+                   * being lifted by `transform: translateY(-100%)`. The card's
+                   * `animate-in` keyframes animate `transform` too, and an
+                   * animation beats an inline style: for its 150 ms the card's
+                   * transform ran from `translate3d(0, 0.25rem, 0)` to
+                   * `translateY(-100%)` — it opened BELOW its final place,
+                   * covering the bead, and swept up across it. A pointer
+                   * resting on the bead was over the card for that moment
+                   * (arrow, or the I-beam over its text), then over the bead
+                   * again (hand, or not-allowed on a pasted note): the
+                   * flicker Dragos filmed. Now nothing but the 4 px slide
+                   * moves, and it moves above the bead.
+                   */
                   return createPortal(
+                  <div
+                    className="fixed z-[200] h-0 pointer-events-none"
+                    style={{ left, top: popoverRect.top - gap, width: POPOVER_W }}
+                  >
                   <div
                     data-comment-popover
                     onMouseEnter={() => handleMarkerMouseEnter(primaryMarker.id)}
                     onMouseLeave={handleMarkerMouseLeave}
-                    className="fixed z-[200] text-white ring-1 ring-white/15 rounded-2xl shadow-[0_18px_44px_-10px_rgba(0,0,0,0.75)] overflow-hidden p-3 animate-in fade-in-0 slide-in-from-bottom-1 duration-150"
+                    className="absolute bottom-0 left-0 w-full pointer-events-auto text-white ring-1 ring-white/15 rounded-2xl shadow-[0_18px_44px_-10px_rgba(0,0,0,0.75)] overflow-hidden p-3 animate-in fade-in-0 slide-in-from-bottom-1 duration-150"
                     style={{
-                      left,
-                      top: popoverRect.top - gap,
-                      transform: 'translateY(-100%)',
-                      width: POPOVER_W,
                       // Glass v2.5: 35 % navy base so the blurred
                       // video underneath reads clearly through it,
                       // accent radial in the top-left, then a
@@ -3430,6 +3444,7 @@ export default function CustomVideoControls({
                         </div>
                       )
                     })()}
+                  </div>
                   </div>,
                   document.body
                   )

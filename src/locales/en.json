@@ -827,6 +827,7 @@
     "editComment": "Edit",
     "copyComment": "Copy",
     "copiedComment": "Copied",
+    "copyCommentText": "Copy text",
     "save": "Save",
     "cancel": "Cancel",
     "saving": "Saving...",

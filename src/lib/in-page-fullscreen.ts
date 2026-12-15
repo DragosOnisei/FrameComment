@@ -1,5 +1,5 @@
 /**
- * In-page fullscreen — the player's own fullscreen for Android browsers.
+ * In-page fullscreen — the player's own fullscreen for phones and tablets.
  *
  * 7.13.3: every Chromium browser on Android answers `requestFullscreen()`
  * with its own notice over the bottom of the screen — "framecomment.com – to
@@ -24,9 +24,15 @@
  * keeps its address bar and the system bars, which real fullscreen would
  * hide. That is the trade Dragos chose over the notice.
  *
- * iPhone and iPad are NOT routed here: WebKit shows no such notice, and on
- * iPhone the native `<video>` fullscreen is the one that fills the screen.
- * Desktop keeps element fullscreen too — its notice is a small bubble that
+ * 7.21.4: iPhone and iPad are routed here too. They were left out because
+ * WebKit used to show no such notice; it does now — Safari answers element
+ * fullscreen with its own "to exit full screen…" banner, which Dragos
+ * reported on 2026-12-15 as taking a lot of space and impossible to get rid
+ * of. Same lever, same trade: Safari keeps its bars, the banner never
+ * appears, and the Back swipe leaves the player's fullscreen through the
+ * same history entry. It also keeps our own controls and timeline on screen,
+ * which the native `<video>` fullscreen the iPhone fell back to never did.
+ * Desktop keeps element fullscreen — its notice is a small bubble that
  * Escape dismisses, and desktop users expect the real thing.
  */
 
@@ -34,13 +40,25 @@
 export const IN_PAGE_FULLSCREEN_HISTORY_KEY = 'fcInPageFullscreen'
 
 /**
- * Android only — by user agent, because the decision is about which browser
- * UI appears, not about input capabilities. Chrome's "Desktop site" mode
- * removes the token and gets browser fullscreen with the notice; that is a
- * choice the viewer made and a rare one.
+ * Android, iPhone and iPad — by user agent, because the decision is about
+ * which browser UI appears, not about input capabilities. Chrome's "Desktop
+ * site" mode on Android removes the token and gets browser fullscreen with
+ * the notice; that is a choice the viewer made and a rare one.
+ *
+ * iPadOS is the exception to "by user agent": since iPadOS 13 Safari sends a
+ * Mac user agent by default ("Macintosh; Intel Mac OS X"). A real Mac has no
+ * touch points, an iPad has five, so `maxTouchPoints > 1` next to the Mac
+ * token is the iPad. Every browser on iPhone/iPad is WebKit (Chrome's
+ * "CriOS", Firefox's "FxiOS" carry the iPhone token), so they all land here.
  */
-export function prefersInPageFullscreen(userAgent: string | null | undefined): boolean {
-  return /\bAndroid\b/i.test(userAgent || '')
+export function prefersInPageFullscreen(
+  userAgent: string | null | undefined,
+  maxTouchPoints: number = 0,
+): boolean {
+  const ua = userAgent || ''
+  if (/\bAndroid\b/i.test(ua)) return true
+  if (/\b(iPhone|iPad|iPod)\b/.test(ua)) return true
+  return /\bMacintosh\b/.test(ua) && maxTouchPoints > 1
 }
 
 /** True when `state` is the entry pushed by `enterInPageFullscreen`. */

@@ -336,7 +336,12 @@ arms `app.current_organization_id` per request via AsyncLocalStorage + a
   path there. Every exit — button, Back, `ended`, the Save-speed dialog —
   runs through `exitFullscreenIfActive`; do not add a
   `document.exitFullscreen()` next to it, it does nothing for this mode.
-  iPhone/iPad keep native/element fullscreen (WebKit has no such notice).
+  **iPhone and iPad take the same path since 7.21.4**: Safari now answers
+  element fullscreen with its own "to exit full screen…" banner, which
+  Dragos found huge and impossible to dismiss. `prefersInPageFullscreen(ua,
+  maxTouchPoints)` matches Android, iPhone/iPad/iPod, and a "Macintosh" UA
+  with `maxTouchPoints > 1` (iPadOS sends a Mac UA by default; a real Mac
+  has no touch points). Desktop keeps element fullscreen.
 - **Premiere markers come in through the paste loop, untagged** (7.14.0):
   `src/lib/premiere-markers-import.ts` reads a Final Cut Pro 7 XML with its
   own small tree reader (no DOMParser, so a node script exercises the same
@@ -390,6 +395,21 @@ arms `app.current_organization_id` per request via AsyncLocalStorage + a
   centred on the 28 px column; the box's spacer cell carries it through
   when replies follow. It used to be one absolute 1 px line painted over
   the grid — off-centre, faint, and crossing the translucent avatars.
+- **Copying a note: the button copies the TEXT, the card yields to a
+  selection** (7.21.4): a Copy button sits beside Edit on every thread and
+  reply, for everyone (pasted notes included). It writes
+  `commentCopyText` (src/lib/comment-copy-text.ts, pure, node-tested) as
+  text/plain — the note as typed, list HTML written back out as "1. " /
+  "- " lines — plus the card's HTML as text/html, through ONE writer
+  (`writeNoteToClipboard` in MessageBubble; the kebab's Copy uses it too).
+  Hand selection cannot keep the numbers: an `<ol>`'s numbers are CSS
+  markers and browsers leave them out of a copied selection. The button
+  never touches the in-app comment clipboard — only the kebab's Copy feeds
+  "Paste comments", so copying text cannot change what a paste pastes.
+  `handleBubbleClick` returns early while a non-collapsed selection is
+  anchored in the card: the mouseup that ended a drag-select arrived as a
+  click, selected the note, seeked the player, and the re-render could drop
+  the highlight before ⌘C — "sometimes I cannot copy a comment".
 - **Edit is the author's alone; Delete is moderation** (7.16.0):
   `canEditComment` in CommentSection decides the Edit button on cards and
   reply rows AND the right-click Edit item — staff own comments carrying
@@ -739,7 +759,14 @@ arms `app.current_organization_id` per request via AsyncLocalStorage + a
   `cursor-not-allowed`, and `activeRange` gives such a note no range
   handle. 7.3.3 froze them, 7.3.6 unfroze them ("a to-do list for the new
   cut"), and Dragos settled it read-only in 7.21.2 — do not unfreeze one
-  half (bead or range) without the other.
+  half (bead or range) without the other. The bead's hover popover hangs
+  from a zero-height fixed ANCHOR (card `absolute bottom-0`), never from
+  `transform: translateY(-100%)` (7.21.4): its `animate-in` keyframes
+  animate `transform`, an animation beats the inline style, and for
+  ~90 ms the card opened below its place, over the bead — the cursor
+  flickered hand → I-beam → hand (not-allowed → arrow → not-allowed on a
+  pasted note) on every hover. Any `animate-in` element positioned by its
+  own transform has the same bug.
   **A copy is credited to its original author** (7.18.1): the paste sends
   `sourceCommentId` for every thread and reply (comments-paste.ts), and
   POST /api/comments carries the source row's `userId` across for a copy

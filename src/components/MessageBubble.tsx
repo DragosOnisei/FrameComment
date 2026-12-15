@@ -2,6 +2,7 @@
 
 import { plainTextListsToHtml } from '@/lib/comment-lists'
 import { linkifyHtml } from '@/lib/comment-links'
+import { commentCopyHtml, commentCopyText } from '@/lib/comment-copy-text'
 
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -334,28 +335,69 @@ export default function MessageBubble({
     return (tmp.textContent || tmp.innerText || '').trim()
   }
 
-  // Copy the comment's plain text to the clipboard. Uses the async
-  // Clipboard API when available (HTTPS / localhost) and falls back to a
-  // hidden-textarea execCommand copy for insecure-origin / older browsers.
+  /**
+   * 7.21.4: one writer for every Copy on a note — the kebab item, the Copy
+   * button beside Edit on a thread and the one on each reply. Plain text keeps
+   * the note's shape ("1. …" lines, line breaks; see comment-copy-text.ts) and
+   * an HTML flavour carries the real list for apps that paste rich text. The
+   * async Clipboard API needs a secure origin; `writeText` alone is the next
+   * step down, and a hidden-textarea `execCommand('copy')` the last.
+   */
+  const writeNoteToClipboard = async (raw: string): Promise<void> => {
+    const clean = sanitizeContent(raw)
+    const text = commentCopyText(clean)
+    const html = commentCopyHtml(renderCommentHtml(raw))
+    if (navigator?.clipboard?.write && typeof ClipboardItem !== 'undefined') {
+      try {
+        await navigator.clipboard.write([
+          new ClipboardItem({
+            'text/plain': new Blob([text], { type: 'text/plain' }),
+            'text/html': new Blob([html], { type: 'text/html' }),
+          }),
+        ])
+        return
+      } catch {
+        /* some browsers refuse a text/html item — plain text below */
+      }
+    }
+    if (navigator?.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text)
+      return
+    }
+    const ta = document.createElement('textarea')
+    ta.value = text
+    ta.style.position = 'fixed'
+    ta.style.opacity = '0'
+    document.body.appendChild(ta)
+    ta.select()
+    document.execCommand('copy')
+    document.body.removeChild(ta)
+  }
+
+  /** Which Copy button shows its tick: the thread's id or a reply's. */
+  const [copiedNoteId, setCopiedNoteId] = useState<string | null>(null)
+  const copiedNoteTimerRef = useRef<number | null>(null)
+  useEffect(() => () => {
+    if (copiedNoteTimerRef.current) window.clearTimeout(copiedNoteTimerRef.current)
+  }, [])
+  const copyNote = async (id: string, raw: string) => {
+    try {
+      await writeNoteToClipboard(raw)
+      setCopiedNoteId(id)
+      if (copiedNoteTimerRef.current) window.clearTimeout(copiedNoteTimerRef.current)
+      copiedNoteTimerRef.current = window.setTimeout(() => setCopiedNoteId(null), 1200)
+    } catch {
+      /* clipboard refused — nothing to confirm */
+    }
+  }
+
   const handleCopy = async () => {
     // 7.1.0: the paste clipboard first, so it is populated even if the system
     // clipboard write is refused (insecure origin, denied permission). The two
     // are independent and the in-app one is the one Paste depends on.
     onCopyForPaste?.(comment)
-    const text = htmlToPlainText(comment.content)
     try {
-      if (navigator?.clipboard?.writeText) {
-        await navigator.clipboard.writeText(text)
-      } else {
-        const ta = document.createElement('textarea')
-        ta.value = text
-        ta.style.position = 'fixed'
-        ta.style.opacity = '0'
-        document.body.appendChild(ta)
-        ta.select()
-        document.execCommand('copy')
-        document.body.removeChild(ta)
-      }
+      await writeNoteToClipboard(comment.content)
       setCopied(true)
       // Show the "Copied" confirmation briefly, then close the menu.
       window.setTimeout(() => {
@@ -546,6 +588,27 @@ export default function MessageBubble({
     // inside the bubble — those have their own click semantics.
     const target = e.target as HTMLElement
     if (target.closest('button, a, input, textarea, select')) return
+
+    /**
+     * 7.21.4: a click that ENDS a text selection is not a click on the note.
+     * Dragging across the text to copy it finishes with a mouseup on the card,
+     * and the browser reports that as a click — which selected the note,
+     * seeked the player and toggled its drawing, and the re-render that
+     * followed could take the highlight away before ⌘C. "Sometimes I cannot
+     * copy a comment" was exactly this. Double- and triple-click selections
+     * land here too. A plain click leaves the selection collapsed and goes on
+     * as before.
+     */
+    const sel = typeof window !== 'undefined' ? window.getSelection() : null
+    if (
+      sel &&
+      !sel.isCollapsed &&
+      sel.toString().trim() !== '' &&
+      sel.anchorNode &&
+      e.currentTarget.contains(sel.anchorNode)
+    ) {
+      return
+    }
 
     // 7.3.0: the click selects first. A modified click (Shift, ⌘, Ctrl) is a
     // selection gesture and nothing else — seeking the playhead and opening a
@@ -1071,6 +1134,29 @@ export default function MessageBubble({
                         A pasted note is not editable — that rule predates all
                         of this — and without `onEdit` there is nowhere to save
                         to, so offering the button would be a dead end. */}
+                    {/* 7.21.4: Copy beside Edit, for everyone who can read the
+                        note — a pasted one included, since copying rewrites
+                        nothing. It puts the note's TEXT on the system
+                        clipboard with its "1. …" lines intact (see
+                        comment-copy-text.ts); the in-app comment clipboard
+                        stays with the menu's Copy, so this button never
+                        changes what "Paste comments" would paste. */}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        void copyNote(comment.id, comment.content)
+                      }}
+                      className={ACTION_ICON_BUTTON}
+                      title={copiedNoteId === comment.id ? t('copiedComment') : t('copyCommentText')}
+                      aria-label={copiedNoteId === comment.id ? t('copiedComment') : t('copyCommentText')}
+                    >
+                      {copiedNoteId === comment.id ? (
+                        <Check className="w-3.5 h-3.5 text-emerald-400" />
+                      ) : (
+                        <Copy className="w-3.5 h-3.5" />
+                      )}
+                    </button>
                     {canEdit && onEdit && !isCarriedOver && (
                       <button
                         type="button"
@@ -1417,6 +1503,22 @@ export default function MessageBubble({
                             <ReplyIcon className="w-3.5 h-3.5" />
                           </button>
                         )}
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            void copyNote(reply.id, reply.content)
+                          }}
+                          className={ACTION_ICON_BUTTON}
+                          title={copiedNoteId === reply.id ? t('copiedComment') : t('copyCommentText')}
+                          aria-label={copiedNoteId === reply.id ? t('copiedComment') : t('copyCommentText')}
+                        >
+                          {copiedNoteId === reply.id ? (
+                            <Check className="w-3.5 h-3.5 text-emerald-400" />
+                          ) : (
+                            <Copy className="w-3.5 h-3.5" />
+                          )}
+                        </button>
                         {canEditReply && canEditReply(reply) && onEditReply && (
                           <button
                             type="button"

@@ -799,7 +799,7 @@ export default function VideoPlayer({
       setCoarsePointer(window.matchMedia('(pointer: coarse)').matches)
     }
   }, [])
-  // 7.13.3: Android browsers get the player's OWN fullscreen — see
+  // 7.13.3: Android browsers (7.21.4: and iPhone/iPad) get the player's OWN fullscreen — see
   // src/lib/in-page-fullscreen.ts for the why (Chrome's persistent "to exit
   // full screen…" notice, which no page can hide). `inPageFullscreen` drives
   // the `fc-inpage-fullscreen` class on the container; `isFullscreen` is set
@@ -811,7 +811,9 @@ export default function VideoPlayer({
   const inPageFullscreenRef = useRef(false)
   useEffect(() => {
     if (typeof navigator !== 'undefined') {
-      setUseInPageFullscreen(prefersInPageFullscreen(navigator.userAgent))
+      setUseInPageFullscreen(
+        prefersInPageFullscreen(navigator.userAgent, navigator.maxTouchPoints || 0),
+      )
     }
   }, [])
   useEffect(() => {

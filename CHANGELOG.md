@@ -14,6 +14,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.21.4] - 2026-12-15
+
+### Changed
+
+- **Fullscreen on iPhone and iPad no longer shows Safari's "to exit full
+  screen" banner.** Safari now answers a page's fullscreen request with a
+  large notice of its own that cannot be dismissed. Like Android since
+  7.13.3, iPhone and iPad now get the player's own fullscreen: the player
+  fills the screen by itself, the banner never appears, our controls,
+  timeline and comment beads stay on screen, and the Back swipe or the
+  Minimize button leaves it. Safari's own bars stay visible, as Chrome's do
+  on Android. An iPad that presents itself as a Mac is recognised too.
+- **Every comment and reply has a Copy button next to Edit.** It copies the
+  note's text with its shape intact — a numbered list arrives as "1. …",
+  "2. …" lines in any app, and as a real list in apps that paste rich text.
+  Selecting by hand could not do that: the numbers of a list are drawn by
+  the browser and left out of a copied selection. The button only fills the
+  system clipboard; "Paste comments" still pastes what the menu's Copy took.
+
+### Fixed
+
+- **Selecting a comment's text to copy it works every time.** Releasing the
+  mouse at the end of a drag-selection counted as a click on the comment,
+  which selected it and moved the playhead — and the redraw that followed
+  could wipe the highlight before ⌘C. A click that ends a selection is now
+  left alone.
+- **The cursor no longer flickers over a comment's bead on the timeline.**
+  The hover card's opening animation started it below its final place, over
+  the bead, for about a tenth of a second, so the cursor jumped between the
+  hand (or "not allowed" on a pasted note) and whatever the card showed.
+  The card now opens above the bead and never crosses it.
+
 ## [7.21.3] - 2026-12-03
 
 ### Security
