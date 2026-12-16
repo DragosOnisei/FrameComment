@@ -9,6 +9,10 @@ import { getPrimaryRecipient } from '@/lib/recipients'
 import { safeParseBody } from '@/lib/validation'
 import { z } from 'zod'
 import { getConfiguredLocale, loadLocaleMessages } from '@/i18n/locale'
+import { notifyCommentLiked } from '@/lib/inapp-notifications'
+
+/** 7.21.5: the like under a note (MessageBubble's thumb) is this emoji. */
+const LIKE_EMOJI = '👍'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -88,7 +92,14 @@ async function authorizeAndIdentify(request: NextRequest, commentId: string) {
     return { ok: false as const, status: 403, error: 'Access denied' }
   }
 
-  return { ok: true as const, existing, isAdmin, sessionId }
+  return {
+    ok: true as const,
+    existing,
+    isAdmin,
+    sessionId,
+    actorUserId: auth.user?.id ?? null,
+    actorAccountName: (auth.user as any)?.name ?? null,
+  }
 }
 
 async function loadAndReturn(commentId: string, isAdmin: boolean, viewerSessionId: string) {
@@ -178,7 +189,10 @@ export async function POST(
           : shareMessages.accessDenied || authz.error
       return NextResponse.json({ error: msg }, { status: authz.status })
     }
-    const { isAdmin, sessionId } = authz
+    const { isAdmin, sessionId, actorUserId, actorAccountName } = authz
+    // 7.21.5: staff react under their own name — the tooltip on a like and
+    // the bell it rings both read it. "Admin" was the 1.2.0 placeholder.
+    const reactorName = (isAdmin ? actorAccountName : null) || authorName?.trim() || (isAdmin ? 'Admin' : null)
 
     const existingReaction = await (prisma as any).commentReaction.findUnique({
       where: {
@@ -200,9 +214,14 @@ export async function POST(
           commentId: id,
           sessionId,
           emoji: emojiTrim,
-          authorName: authorName?.trim() || (isAdmin ? 'Admin' : null),
+          authorName: reactorName,
         },
       })
+      // A like tells the note's author, as the 👍 reply it replaced did.
+      // Only on ADD: taking a like back rings nobody.
+      if (emojiTrim === LIKE_EMOJI) {
+        await notifyCommentLiked({ commentId: id, actorUserId, actorName: reactorName })
+      }
     }
 
     return loadAndReturn(id, isAdmin, sessionId)

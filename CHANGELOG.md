@@ -14,6 +14,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.21.6] - 2026-12-16
+
+### Changed
+
+- **The thumb under a comment is now a like.** Tapping it used to post a
+  "👍" reply into the thread — a message of its own for something that
+  only meant "seen, agreed". Now the thumb lights up in the company's
+  colour, a number beside it counts the likes and hovering names who
+  liked it; tapping again takes the like back. It works on replies too.
+  Nothing is written into the thread any more.
+- **The author still hears about it.** A like sends the person who wrote
+  the note a bell ("Alin liked your comment on …") and the same push a
+  reply would, with the note's first line. Liking your own note rings
+  nobody, a client's note has no account to ring, and liking, unliking
+  and liking again within ten minutes rings only once.
+
+### Fixed
+
+- **Reactions on the client share page showed up only after a reload**,
+  and a client's own reaction never showed as theirs: the page kept its
+  old list after a reaction, and loaded comments without the browser id
+  the reaction was saved under. Both are fixed, which the like needed.
+
 ## [7.21.5] - 2026-12-16
 
 ### Changed

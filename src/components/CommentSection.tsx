@@ -541,16 +541,29 @@ export default function CommentSection({
   const handleReact = useCallback(
     async (commentId: string, emoji: string) => {
       const url = `/api/comments/${commentId}/reactions`
-      const body = JSON.stringify({ emoji, toggle: true })
+      // 7.21.5: a client's like carries their name — the author's bell says
+      // who liked the note, and the thumb's tooltip lists the likers. Staff
+      // are named server-side from their account.
+      const reactorName = isAdminView ? undefined : (authorName || clientName || '').trim() || undefined
+      const body = JSON.stringify({ emoji, toggle: true, authorName: reactorName })
       const response = isAdminView
         ? await apiFetch(url, { method: 'POST', headers: buildAuthedHeaders(), body })
         : await fetch(url, { method: 'POST', headers: buildAuthedHeaders(), body })
       if (!response.ok) {
         throw new Error(`Failed to react (HTTP ${response.status})`)
       }
-      await fetchComments()
+      // 7.21.5: the same refresh resolve uses (2.2.6). The list on screen is
+      // the PARENT's `comments` prop whenever it has rows, so refetching only
+      // our `localComments` left a like invisible on the share page until F5.
+      // The event makes the parent refetch, and our own listener refetches
+      // `localComments` too.
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('commentDeleted'))
+      } else {
+        await fetchComments()
+      }
     },
-    [isAdminView, buildAuthedHeaders, fetchComments],
+    [isAdminView, buildAuthedHeaders, fetchComments, authorName, clientName],
   )
 
   // 3.5.0+: "Send to editor" — signals the video's uploader (the
@@ -3193,10 +3206,6 @@ export default function CommentSection({
                         setReplyAnchorId(replyId ?? null)
                         handleReply(comment.id, comment.videoId)
                       }}
-                      // 7.11.0: the 👍 button posts straight through the same
-                      // path the inline reply form uses, so it is a real reply
-                      // with the same author, timecode and notifications.
-                      onQuickReply={(text) => submitInlineReply(comment.id, comment.videoId, text)}
                       // 1.0.9+: no seek handler for image comments —
                       // clicking the bubble must do nothing (images
                       // have no timeline).

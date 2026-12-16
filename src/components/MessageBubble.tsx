@@ -55,6 +55,9 @@ type ReactionGroup = {
 const COMMENT_LINK_CLASSES =
   '[&_a]:text-sky-400 [&_a]:underline [&_a]:underline-offset-2 [&_a]:decoration-sky-400/60 [&_a:hover]:text-sky-300 [&_a:hover]:decoration-sky-300 [&_a]:break-all'
 
+/** 7.21.5: the like is the 👍 reaction (see `likeButton`). */
+const LIKE_EMOJI = '👍'
+
 const ACTION_ICON_BUTTON =
   'inline-flex items-center justify-center w-7 h-7 rounded-md text-muted-foreground/80 hover:text-foreground hover:bg-white/[0.08] transition-colors disabled:opacity-50 disabled:cursor-not-allowed'
 
@@ -95,15 +98,6 @@ interface MessageBubbleProps {
    * no prefill; the slight indent says who it answers.
    */
   onReply?: (replyId?: string | null) => void
-  /**
-   * 7.11.0: one-tap "👍" reply. Posts a reply to THIS thread straight away —
-   * no composer, no Send — with the text the bubble decides ("👍", or
-   * "@Name 👍" when the tap was on one of the replies). It is a reply, not a
-   * reaction, on purpose: a reply is a message in the thread, so the person
-   * who wrote the note gets the same bell and push as for any other answer,
-   * which "seen, agreed" is meant to deliver.
-   */
-  onQuickReply?: (text: string) => Promise<void> | void
   /**
    * 7.13.1: play the arrival pulse on this card. A number while it should
    * play (CommentSection's nonce for this arrival, used as the layer's `key`
@@ -217,7 +211,6 @@ export default function MessageBubble({
   comment,
   isReply,
   onReply,
-  onQuickReply,
   focusGlowKey,
   onSeekToTimecode,
   onDelete,
@@ -701,23 +694,68 @@ export default function MessageBubble({
     }
   }
 
-  // 7.11.0: see `onQuickReply`. Guarded like the resolve toggle so a double
-  // tap cannot post twice, and surfaced the same way when the server refuses.
-  const [quickReplying, setQuickReplying] = useState(false)
-  const handleQuickReply = async (mentionName?: string | null) => {
-    if (!onQuickReply || quickReplying) return
+  /**
+   * 7.21.5: the thumb under a note is a LIKE, not a reply.
+   *
+   * 7.11.0 made it post a "👍" reply (or "@Name 👍" under a reply) so the
+   * author got a bell; Dragos wanted the thread free of those one-emoji
+   * messages: the thumb turns the accent colour for whoever liked it, counts
+   * the likes, names them on hover, and the author still gets a bell and a
+   * push (notifyCommentLiked, rung by the reactions route on an ADD only).
+   * Underneath it is the 1.2.0 reaction toggle with the 👍 emoji, so it
+   * works for replies too — each reply is its own Comment row.
+   *
+   * The click shows at once: `likeOverrides` holds the state the viewer just
+   * chose until the refetched comment arrives (the effect below drops it when
+   * the `comment` prop changes) or the request fails (rolled back).
+   */
+  const [likeOverrides, setLikeOverrides] = useState<Record<string, boolean>>({})
+  useEffect(() => {
+    setLikeOverrides({})
+  }, [comment])
+  const likeStateFor = (id: string, groups: ReactionGroup[] | undefined) => {
+    const g = (groups || []).find((r) => r.emoji === LIKE_EMOJI)
+    const serverMine = !!g?.mine
+    const serverCount = g?.count ?? 0
+    const names = (g?.reactors || []).map((rc) => rc.authorName || t('anonymous'))
+    const o = likeOverrides[id]
+    if (o === undefined || o === serverMine) return { mine: serverMine, count: serverCount, names }
+    return { mine: o, count: Math.max(0, serverCount + (o ? 1 : -1)), names }
+  }
+  const toggleLike = async (id: string, currentlyMine: boolean) => {
+    if (!onReact) return
+    setLikeOverrides((prev) => ({ ...prev, [id]: !currentlyMine }))
     try {
-      setQuickReplying(true)
-      await onQuickReply(mentionName ? `@${mentionName} 👍` : '👍')
+      await onReact(id, LIKE_EMOJI)
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to send reply'
-      if (typeof window !== 'undefined') {
-        window.alert(message)
-      }
-      console.error('[MessageBubble] quick reply failed:', err)
-    } finally {
-      setQuickReplying(false)
+      setLikeOverrides((prev) => {
+        const next = { ...prev }
+        delete next[id]
+        return next
+      })
+      console.error('[MessageBubble] like failed:', err)
     }
+  }
+  const likeButton = (id: string, groups: ReactionGroup[] | undefined) => {
+    const like = likeStateFor(id, groups)
+    const label = like.mine ? t('unlikeComment') : t('likeComment')
+    const title = like.names.length > 0 ? `${label} · ${like.names.join(', ')}` : label
+    return (
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation()
+          void toggleLike(id, like.mine)
+        }}
+        className={`${ACTION_ICON_BUTTON} ${like.count > 0 ? 'w-auto min-w-7 px-1.5 gap-1' : ''} ${like.mine ? '!text-primary' : ''}`}
+        title={title}
+        aria-label={label}
+        aria-pressed={like.mine}
+      >
+        <ThumbsUp className={`w-3.5 h-3.5 ${like.mine ? 'fill-current' : ''}`} />
+        {like.count > 0 && <span className="text-[11px] leading-none tabular-nums">{like.count}</span>}
+      </button>
+    )
   }
 
   // 7.12.0: links in the text. The app's own host is read after mount so the
@@ -1063,9 +1101,10 @@ export default function MessageBubble({
             )}
 
             {/* 1.2.0+: reactions chip row */}
-            {!isEditing && reactions.length > 0 && (
+            {/* 7.21.5: the 👍 is the like button's, counted there — not a chip. */}
+            {!isEditing && reactions.some((r) => r.emoji !== LIKE_EMOJI) && (
               <div className="mt-1.5 flex flex-wrap items-center gap-1">
-                {reactions.map((r) => (
+                {reactions.filter((r) => r.emoji !== LIKE_EMOJI).map((r) => (
                   <button
                     key={r.emoji}
                     type="button"
@@ -1117,21 +1156,7 @@ export default function MessageBubble({
                     underneath shows, so the whole thread speaks one language. */}
                 {!isReply && (
                   <div className="ml-auto flex items-center gap-0.5">
-                    {!commentsDisabled && onQuickReply && (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          void handleQuickReply(null)
-                        }}
-                        disabled={quickReplying}
-                        className={ACTION_ICON_BUTTON}
-                        title={t('quickThumbsUp') || 'Reply with 👍'}
-                        aria-label={t('quickThumbsUp') || 'Reply with 👍'}
-                      >
-                        <ThumbsUp className="w-3.5 h-3.5" />
-                      </button>
-                    )}
+                    {!commentsDisabled && onReact && likeButton(comment.id, reactions)}
                     {!commentsDisabled && onReply && (
                       <button
                         type="button"
@@ -1494,21 +1519,7 @@ export default function MessageBubble({
                           Addressing the person by name keeps it clear who is
                           being answered — the 👍 does the same ("@Name 👍"). */}
                       <div className="mt-1 flex items-center justify-end gap-0.5 text-muted-foreground/80">
-                        {!commentsDisabled && onQuickReply && (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              void handleQuickReply(replyEffectiveName || null)
-                            }}
-                            disabled={quickReplying}
-                            className={ACTION_ICON_BUTTON}
-                            title={t('quickThumbsUp') || 'Reply with 👍'}
-                            aria-label={t('quickThumbsUp') || 'Reply with 👍'}
-                          >
-                            <ThumbsUp className="w-3.5 h-3.5" />
-                          </button>
-                        )}
+                        {!commentsDisabled && onReact && likeButton(reply.id, (reply as any).reactions as ReactionGroup[] | undefined)}
                         {!commentsDisabled && onReply && (
                           <button
                             type="button"

@@ -409,6 +409,96 @@ export async function notifyCommentReply(params: {
 }
 
 /**
+ * 7.21.5: someone liked your comment.
+ *
+ * The 👍 under a note used to post a "👍" REPLY (7.11.0) so the author would
+ * get a bell; Dragos wanted the thumb to be a like instead — a coloured icon,
+ * no message in the thread — while the author still hears about it. So the
+ * like is a reaction row (CommentReaction, emoji 👍) and this sends the bell
+ * (and, through publishNotification, the push) that the reply used to.
+ *
+ * Who hears it: the comment's account holder (`userId` — for a pasted note
+ * that is the ORIGINAL author, 7.18.1). A guest's note has no account and is
+ * skipped; liking your own note is skipped. Unlike-then-like within ten
+ * minutes does not ring again: a thumb is easy to tap twice, and every ring
+ * is a push on someone's phone. Rows dedupe per video like the other types
+ * (createOrBumpNotification), pointing at the newest liked comment.
+ *
+ * Called only when a like is ADDED. Never throws.
+ */
+export const LIKE_RENOTIFY_WINDOW_MS = 10 * 60 * 1000
+
+export async function notifyCommentLiked(params: {
+  commentId: string
+  actorUserId: string | null
+  actorName: string | null
+}): Promise<void> {
+  try {
+    const comment = (await prisma.comment.findUnique({
+      where: { id: params.commentId },
+      select: {
+        id: true,
+        userId: true,
+        video: {
+          select: {
+            id: true,
+            name: true,
+            projectId: true,
+            folderId: true,
+            deletedAt: true,
+            organizationId: true,
+          },
+        },
+      } as any,
+    })) as any
+
+    if (!comment?.userId) {
+      logMessage(`[notifyCommentLiked] ${params.commentId}: guest author, no account to notify`)
+      return
+    }
+    if (params.actorUserId && comment.userId === params.actorUserId) {
+      logMessage(`[notifyCommentLiked] ${params.commentId}: liked by its own author, skipped`)
+      return
+    }
+    const video = comment.video
+    if (!video || video.deletedAt) {
+      logMessage(`[notifyCommentLiked] ${params.commentId}: video gone, skipped`)
+      return
+    }
+
+    const recent = await notificationDelegate().findFirst({
+      where: {
+        recipientId: comment.userId,
+        type: 'COMMENT_LIKED',
+        commentId: comment.id,
+        actorName: params.actorName,
+        createdAt: { gte: new Date(Date.now() - LIKE_RENOTIFY_WINDOW_MS) },
+      },
+      select: { id: true },
+    })
+    if (recent) {
+      logMessage(`[notifyCommentLiked] ${params.commentId}: same person liked it in the last 10 min, not ringing again`)
+      return
+    }
+
+    const notification = await createOrBumpNotification({
+      recipientId: comment.userId,
+      projectId: video.projectId,
+      videoId: video.id,
+      videoName: video.name,
+      folderId: video.folderId,
+      actorName: params.actorName,
+      type: 'COMMENT_LIKED',
+      commentId: comment.id,
+      organizationId: video.organizationId ?? null,
+    })
+    await publishNotification(comment.userId, notification)
+  } catch (err) {
+    logError('[notifyCommentLiked] failed (non-fatal):', err)
+  }
+}
+
+/**
  * Recent notifications for a recipient, newest first.
  *
  * 4.x: the bell is now an inbox, not a "pending" queue — we return BOTH

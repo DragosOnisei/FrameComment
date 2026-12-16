@@ -542,6 +542,18 @@ export function formatBellPush(
           : shortSnippet
         : video
       break
+    case 'COMMENT_LIKED':
+      // 7.21.5: the like that replaced the 👍 reply. Same shape as a reply:
+      // who, then which video and which note.
+      title = actor
+        ? fillTemplate(s.likeTitle || '{actor} liked your comment', { actor })
+        : s.likeTitleAnonymous || 'Someone liked your comment'
+      body = shortSnippet
+        ? video
+          ? fillTemplate(s.replyBodyWithText || '{video}: {text}', { video, text: shortSnippet })
+          : shortSnippet
+        : video
+      break
     case 'FEEDBACK_UPDATE':
       title = s.feedbackTitle || 'Your feedback has a reply'
       body =

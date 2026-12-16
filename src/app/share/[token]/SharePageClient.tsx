@@ -1,5 +1,6 @@
 'use client'
 
+import { getClientId } from '@/lib/client-id'
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react'
 import { useTranslations } from 'next-intl'
 import { useSearchParams, usePathname, useRouter } from 'next/navigation'
@@ -448,7 +449,12 @@ function SharePageClientInner({ token }: SharePageClientProps) {
       const response = await fetch(url, {
         cache: 'no-store',
         headers: {
-          Authorization: `Bearer ${shareToken}`
+          Authorization: `Bearer ${shareToken}`,
+          // 7.21.5: the same per-browser id the reaction POST sends, so the
+          // server can mark this viewer's own likes (`mine`). Without it the
+          // list was computed for the share-token session while the like was
+          // stored for `client:<id>`, and a client's own like never lit up.
+          'X-Framecomment-Client-Id': getClientId(),
         }
       })
       if (response.ok) {

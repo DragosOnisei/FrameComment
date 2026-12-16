@@ -355,7 +355,9 @@ export default function NotificationBell() {
                                     feedback" and reads as one. */}
                                 {n.type === 'COMMENT_REPLY'
                                   ? `${n.actorName || 'Someone'} replied to your comment on`
-                                  : 'New comments on'}
+                                  : n.type === 'COMMENT_LIKED'
+                                    ? `${n.actorName || 'Someone'} liked your comment on`
+                                    : 'New comments on'}
                               </div>
                               <div className="text-sm font-medium truncate">
                                 {n.videoName}

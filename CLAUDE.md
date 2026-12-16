@@ -387,7 +387,8 @@ arms `app.current_organization_id` per request via AsyncLocalStorage + a
   it as `replyAnchorId`, and MessageBubble renders the inline box right
   after that reply row (two grid cells, the box indented `pl-4`) instead
   of under the root, above every answer. No "@Name " prefill any more —
-  Dragos's call; the 👍 quick reply on a reply still posts "@Name 👍".
+  Dragos's call. (The 👍 no longer posts anything since 7.21.6 — see the
+  like bullet below.)
   Only the Reply button sets the anchor, and it always sets it (null for
   the root), so a stale anchor cannot hide the box. The thread line is
   SEGMENTS (`ThreadConnector`, 2 px, `bg-white/25`) drawn in each avatar
@@ -417,6 +418,26 @@ arms `app.current_organization_id` per request via AsyncLocalStorage + a
   anchored in the card: the mouseup that ended a drag-select arrived as a
   click, selected the note, seeked the player, and the re-render could drop
   the highlight before ⌘C — "sometimes I cannot copy a comment".
+- **The 👍 under a note is a LIKE, and it rings the author** (7.21.6):
+  7.11.0's one-tap "👍" REPLY is gone (Dragos: no message in the thread).
+  The thumb toggles the 1.2.0 reaction with emoji 👍 (`LIKE_EMOJI`, in
+  MessageBubble and the reactions route), on threads and replies alike;
+  it turns the accent colour and fills when the viewer has liked, shows
+  the count, names the likers on hover, and the 👍 is left out of the
+  reaction chip row so it is not shown twice. The click is optimistic
+  (`likeOverrides`, dropped when the refetched `comment` prop arrives).
+  On an ADD the reactions route calls `notifyCommentLiked`
+  (inapp-notifications.ts): bell row `COMMENT_LIKED` + the push, to the
+  note's `userId` (a pasted note's original author); a guest's note and
+  your own are skipped, and the same person re-liking within 10 minutes
+  does not ring again. Staff like under their account name, clients
+  under the name the panel knows. Two share-page bugs had to go for it:
+  `handleReact` refreshed only `localComments`, while the list on screen
+  is the parent's `comments` prop — it now fires `commentDeleted` like
+  resolve does — and SharePageClient loaded comments without
+  `X-Framecomment-Client-Id`, so the server computed `mine` for the
+  share-token session while the like was stored for `client:<id>`, and a
+  client's own like never lit up.
 - **Edit is the author's alone; Delete is moderation** (7.16.0):
   `canEditComment` in CommentSection decides the Edit button on cards and
   reply rows AND the right-click Edit item — staff own comments carrying
