@@ -14,6 +14,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.21.5] - 2026-12-16
+
+### Changed
+
+- **The Copy icon beside Edit now copies for "Paste comments" too.** Until
+  now it only put the note's text on the system clipboard, and sending a
+  note to another video still meant the menu's Copy. One click on the icon
+  now does both: the text goes to the clipboard as before, with its
+  "1. / 2. / 3." lines, and the note goes to the app's own comment
+  clipboard, so the panel's ⋮ → "Paste comments" on another video of the
+  same project puts it there, as a copied note credited to its author. On
+  a thread it takes the replies along, exactly like the menu's Copy; on a
+  reply it takes that reply alone, pasted as a note of its own at the
+  thread's timecode. Checked locally: Copy on one video, Paste comments on
+  the next, and the note arrived there marked Copied.
+
 ## [7.21.4] - 2026-12-15
 
 ### Changed

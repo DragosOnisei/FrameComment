@@ -374,6 +374,22 @@ export default function MessageBubble({
     document.body.removeChild(ta)
   }
 
+  /**
+   * 7.21.5: a reply copied on its own pastes as a note of its own. Threads
+   * are one level deep and a reply has no moment of its own that the paste
+   * could trust, so it takes the THREAD's timecode, range and timestamp —
+   * the reply is about that moment — and travels without replies. Its id
+   * stays its own (`sourceCommentId`), so the server still credits the
+   * reply's author on the copy, not the thread's.
+   */
+  const replyAsPastableNote = (reply: Comment): CommentWithReplies => ({
+    ...reply,
+    timecode: comment.timecode,
+    timecodeEnd: comment.timecodeEnd ?? null,
+    timestampMs: comment.timestampMs ?? null,
+    replies: [],
+  } as CommentWithReplies)
+
   /** Which Copy button shows its tick: the thread's id or a reply's. */
   const [copiedNoteId, setCopiedNoteId] = useState<string | null>(null)
   const copiedNoteTimerRef = useRef<number | null>(null)
@@ -1138,13 +1154,17 @@ export default function MessageBubble({
                         note — a pasted one included, since copying rewrites
                         nothing. It puts the note's TEXT on the system
                         clipboard with its "1. …" lines intact (see
-                        comment-copy-text.ts); the in-app comment clipboard
-                        stays with the menu's Copy, so this button never
-                        changes what "Paste comments" would paste. */}
+                        comment-copy-text.ts). 7.21.5: it ALSO loads the
+                        in-app comment clipboard, exactly as the menu's Copy
+                        does (the thread with its replies), so the panel
+                        kebab's "Paste comments" on another video puts the
+                        note there — Dragos expected the one icon to do
+                        both. */}
                     <button
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation()
+                        onCopyForPaste?.(comment)
                         void copyNote(comment.id, comment.content)
                       }}
                       className={ACTION_ICON_BUTTON}
@@ -1507,6 +1527,7 @@ export default function MessageBubble({
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation()
+                            onCopyForPaste?.(replyAsPastableNote(reply))
                             void copyNote(reply.id, reply.content)
                           }}
                           className={ACTION_ICON_BUTTON}

@@ -403,9 +403,16 @@ arms `app.current_organization_id` per request via AsyncLocalStorage + a
   "- " lines — plus the card's HTML as text/html, through ONE writer
   (`writeNoteToClipboard` in MessageBubble; the kebab's Copy uses it too).
   Hand selection cannot keep the numbers: an `<ol>`'s numbers are CSS
-  markers and browsers leave them out of a copied selection. The button
-  never touches the in-app comment clipboard — only the kebab's Copy feeds
-  "Paste comments", so copying text cannot change what a paste pastes.
+  markers and browsers leave them out of a copied selection. Since 7.21.5
+  the button ALSO loads the in-app comment clipboard (`onCopyForPaste`,
+  the same call the kebab's Copy makes), Dragos's call: one icon, then
+  "Paste comments" on another video of the same project (the clipboard is
+  per project, localStorage) puts the note there. On a thread it carries
+  the replies, like the kebab; on a reply it carries that reply alone as a
+  note of its own, at the THREAD's timecode (`replyAsPastableNote` — a
+  reply has no moment of its own) with its own id as `sourceCommentId`,
+  so the copy is still credited to the reply's author. 7.21.4 kept the two
+  clipboards apart on purpose; that is reversed, not forgotten.
   `handleBubbleClick` returns early while a non-collapsed selection is
   anchored in the card: the mouseup that ended a drag-select arrived as a
   click, selected the note, seeked the player, and the re-render could drop
