@@ -14,6 +14,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.21.7] - 2026-12-21
+
+### Security
+
+- **Nodemailer 9.1.1 → 10.6.10.** Every e-mail the app sends (invitations,
+  comment notifications, password resets) goes through Nodemailer, and 9.x
+  carried two High and nine Moderate advisories, most of them a crafted
+  address or server reply that ties up the processor. 10.x fixes all of
+  them; its one breaking change is requiring Node 20, and the image runs
+  Node 24. Checked locally: typecheck, the production build, the image's
+  critical-audit gate, and a full SMTP conversation (EHLO, AUTH, MAIL,
+  RCPT, DATA) against a stand-in server with the same transport options
+  the app uses, Romanian diacritics in the subject encoded correctly.
+- **Left for later, on purpose.** An external report listed four more
+  High findings. Zod's (memory use on oversized validated collections)
+  needs Zod 4, a major that changes validation and error formats across
+  19 files, and is planned as its own piece of work. Prisma's three are
+  one advisory in deepmerge-ts, reached only when the Prisma CLI loads its
+  own configuration at boot, never by a request; the fix is Prisma 7, a
+  migration of the database layer that RLS depends on. The seven Moderate
+  findings in archiver and BullMQ sit in glob matching the app never
+  calls and in parsing our own Redis version string.
+
 ## [7.21.6] - 2026-12-16
 
 ### Changed

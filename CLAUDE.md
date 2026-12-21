@@ -139,6 +139,14 @@ arms `app.current_organization_id` per request via AsyncLocalStorage + a
   "members.map is not a function". Smoke-test with `npm run build` (it is
   `next build --webpack`, like the Dockerfile); a bare `next build` uses
   Turbopack and fails on this tree for unrelated reasons.
+- **Known, accepted advisories** (decided 2026-12-21, 7.21.7, after an
+  external report): zod 3.x (High, needs Zod 4 — a planned migration of
+  its own, 19 files, error formats change), prisma / @prisma/config via
+  deepmerge-ts (High, CLI config loading only, never reached by a
+  request; the fix is Prisma 7, which touches the RLS layer), archiver's
+  glob/minimatch and bullmq's semver (Moderate, code paths the app never
+  feeds user input). Never `npm audit fix --force` to clear them.
+  Nodemailer went 9 → 10 in 7.21.7 (only break: Node 20+, image runs 24).
 - Migrations: additive, `IF NOT EXISTS`, never backfill a guess ("an open
   recorded before this release has no country, which is the truth about it").
   Entrypoint runs `prisma migrate deploy` with the privileged URL.
